@@ -1,0 +1,22 @@
+# Reglas del proyecto · Feria Andina
+
+## Stack tecnológico
+- **Frontend (`web/`):** TypeScript y Vitest para tests unitarios.
+- **Backend (`api/`):** Node.js, Express y TypeScript.
+
+## Comandos principales
+- Instalar dependencias (en `web/` o `api/`): `npm install`
+- Ejecutar tests en `web/`: `npx vitest run`
+- Verificar tipos en `web/`: `npx tsc --noEmit`
+
+## Convenciones de código
+- Escribir nombres de funciones, variables, mensajes de error y comentarios en **español**.
+- Usar tipado estricto en TypeScript; evitar `any`.
+- Crear funciones puras y modulares.
+- Guardar los tests con sufijo `.test.ts` en la misma carpeta del módulo que prueban.
+
+## Lo que la IA NO debe hacer
+- **No inventar librerías ni imports** que no estén instalados en `package.json`.
+- **No leer ni modificar** archivos `.env` ni escribir credenciales en el código.
+- **No usar `any`** ni desactivar errores con `@ts-ignore`.
+- **No instalar dependencias nuevas** sin pedir confirmación previa.
