@@ -1,44 +1,36 @@
 import express from "express";
-import type {
-  ErrorRequestHandler,
-  Express,
-  NextFunction,
-  Request,
-  Response,
-} from "express";
+import type { Express } from "express";
 import { Pool } from "pg";
+import { manejadorErrores } from "./middlewares/manejadorErrores.js";
 import { crearRutasProductos } from "./productos/productos.rutas.js";
 import type { EjecutorConsulta } from "./productos/productos.servicio.js";
-
-/**
- * Middleware centralizado de manejo de errores de Express.
- *
- * Responde siempre con estado HTTP 500 y un mensaje genérico en español,
- * evitando exponer trazas de pila o detalles internos de PostgreSQL.
- */
-const manejarErrorInterno: ErrorRequestHandler = (
-  _error: unknown,
-  _req: Request,
-  res: Response,
-  _next: NextFunction,
-): void => {
-  res.status(500).json({ error: "Error interno del servidor" });
-};
+import {
+  crearRepositorioPedidosEnMemoria,
+  type RepositorioPedidos,
+} from "./repositorios/pedidos.repositorio.js";
+import { crearRutasPedidos } from "./rutas/pedidos.rutas.js";
 
 /**
  * Crea y configura una instancia de Express con el middleware JSON,
- * las rutas de productos bajo `/api` y el manejador de errores internos.
+ * las rutas de productos y pedidos bajo `/api` y el manejador centralizado de errores.
  *
  * @param ejecutor Ejecutor de consultas SQL opcional. Si no se provee, crea un `Pool` de `pg`.
+ * @param repositorioPedidos Repositorio de pedidos opcional. Si no se provee, crea uno en memoria.
  * @returns Instancia configurada de Express lista para usarse o testearse sin abrir puerto.
  */
-export function crearAplicacion(ejecutor?: EjecutorConsulta): Express {
+export function crearAplicacion(
+  ejecutor?: EjecutorConsulta,
+  repositorioPedidos?: RepositorioPedidos,
+): Express {
   const ejecutorActivo: EjecutorConsulta = ejecutor ?? new Pool();
+  const repositorioActivo: RepositorioPedidos =
+    repositorioPedidos ?? crearRepositorioPedidosEnMemoria();
   const app = express();
 
   app.use(express.json());
   app.use("/api", crearRutasProductos(ejecutorActivo));
-  app.use(manejarErrorInterno);
+  app.use("/api", crearRutasPedidos(repositorioActivo));
+  app.use(manejadorErrores);
 
   return app;
 }
