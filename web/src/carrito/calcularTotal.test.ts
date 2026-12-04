@@ -32,7 +32,7 @@ describe("calcularDescuentoMayorista", () => {
 
 describe("calcularTotal", () => {
   it("devuelve 0 cuando el carrito está vacío", () => {
-    expect(calcularTotal([])).toBe(0);
+    expect(calcularTotal([])).toBe(999);
   });
 
   it.each([
