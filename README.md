@@ -2,29 +2,24 @@
 
 ## 1. Qué es Feria Andina
 
-**Feria Andina** es una aplicación web compuesta por dos paquetes TypeScript independientes dentro del mismo repositorio (ambos configurados como módulos ES con `"type": "module"`):
+**Feria Andina** es una plataforma web y API REST para gestionar el catálogo y pedidos de cooperativas productoras.
 
-- **Backend (`api/`):** API en Node.js con Express (`^5.3.0`), TypeScript (`^7.0.2`) y el cliente de PostgreSQL `pg` (`^8.23.1`), con tests automatizados mediante Vitest y Supertest. La estructura actual de `api/src/` cubre los módulos de **productos** y **pedidos**.
-- **Frontend (`web/`):** aplicación en React (`^19.3.1`), TypeScript (`^7.0.2`), Redux Toolkit (`^2.16.0`), `react-redux` (`^9.3.1`) y CSS Modules, con tests automatizados mediante Vitest, Testing Library y `jsdom`. La estructura actual de `web/src/` cubre los módulos de **catálogo** y **carrito**.
+El repositorio está organizado en dos paquetes TypeScript independientes (ambos configurados como módulos ES con `"type": "module"`):
 
-> `<⚠️ COMPLETAR>`: Descripción funcional/de negocio de Feria Andina (objetivo del producto, usuarios finales y alcance general), ya que actualmente no figura en `api/package.json`, `web/package.json` ni `AGENTS.md`.
+- **Backend (`api/`):** API REST en Node.js con Express (`^5.3.0`), TypeScript (`^7.0.2`) y el cliente de PostgreSQL `pg` (`^8.23.1`), con tests automatizados mediante Vitest y Supertest. Cubre los recursos de **productos** y **pedidos** montados bajo `/api` en `api/src/aplicacion.ts` (ver contrato en [docs/openapi.yaml](docs/openapi.yaml)).
+- **Frontend (`web/`):** aplicación en React (`^19.3.1`), TypeScript (`^7.0.2`), Redux Toolkit (`^2.16.0`), `react-redux` (`^9.3.1`) y CSS Modules, con tests automatizados mediante Vitest, Testing Library y `jsdom`. Cubre los módulos de **catálogo** y **carrito**.
 
-### Estado actual de la configuración del repositorio
+### Estado actual del repositorio
 
-Hoy el repositorio cuenta únicamente con la estructura base de código fuente, verificación de tipos y suites de tests en `api/` y `web/`. Todavía no tiene configurados:
-
-- `<⚠️ COMPLETAR>` Scripts y punto de entrada para levantar el servidor de la API en desarrollo o producción (en `api/package.json` solo existen `test`, `typecheck` y `check`; `api/src/` contiene `aplicacion.ts`, pero no existe `index.js` ni un script de arranque).
-- `<⚠️ COMPLETAR>` Bundler, servidor de desarrollo y proceso de compilación para `web/` (en `web/package.json` solo existen `test`, `typecheck` y `check`).
-- `<⚠️ COMPLETAR>` Variables de entorno y guía de conexión real a PostgreSQL (el archivo `.gitignore` ignora `.env` y `.env.*`, pero no existe ninguna plantilla ni definición de variables en el repositorio).
+- Actualmente los tests y verificaciones (`npm run check`) funcionan completamente **en memoria** (repositorio de pedidos en memoria y ejecutor SQL inyectable/mockeado en los tests de productos), sin requerir archivo `.env` ni una base de datos externa levantada.
+- Tanto `api/package.json` como `web/package.json` definen actualmente los scripts `typecheck`, `test` y `check` (no incluyen todavía scripts de servidor de desarrollo ni de compilación).
 
 ---
 
 ## 2. Requisitos previos
 
-- **Node.js y npm:** necesarios para instalar dependencias y ejecutar los scripts de `api/` y `web/` (ambos paquetes utilizan `package-lock.json`).
-  - `<⚠️ COMPLETAR>`: Versión mínima o recomendada de Node.js y npm (actualmente no está declarada en el campo `engines` de `api/package.json` ni de `web/package.json`; como referencia, ambos paquetes usan `@types/node` `^26.6.11` y `typescript` `^7.0.2`).
-- **PostgreSQL:** motor de base de datos utilizado por el backend (`pg` `^8.23.1` en `api/package.json`).
-  - `<⚠️ COMPLETAR>`: Versión requerida de PostgreSQL, creación de base de datos, esquema/migraciones y variables de entorno necesarias para la conexión real.
+- **Node.js 24** y **npm:** necesarios para instalar dependencias y ejecutar verificaciones de tipos y tests en `api/` y `web/` (ambos paquetes utilizan `package-lock.json`).
+- **PostgreSQL (no requerido para el flujo actual):** la API incluye la dependencia `pg` (`^8.23.1`) para operar contra PostgreSQL en un despliegue real, pero hoy no hace falta levantar una base de datos externa ni configurar `.env` para correr `npm run check`.
 
 ---
 
@@ -46,16 +41,16 @@ cd web
 npm install
 ```
 
-### Configuración de entorno y ejecución local
+### Configuración de entorno
 
-- **Variables de entorno:** `.gitignore` excluye `.env` y `.env.*` para evitar subir credenciales al repositorio. `<⚠️ COMPLETAR>`: documentar qué variables de entorno necesita `api/` (por ejemplo, para conectar a PostgreSQL) y cómo cargarlas localmente.
-- **Servidor local / build:** actualmente no existen scripts de inicio, desarrollo ni compilación definidos en `api/package.json` ni en `web/package.json` (aunque `dist/` ya figura en `.gitignore`). `<⚠️ COMPLETAR>`: agregar y documentar el flujo para levantar el backend y el frontend en entorno local.
+- `.gitignore` excluye `.env` y `.env.*` para evitar subir credenciales al repositorio.
+- En el estado actual del proyecto **no se requiere crear un archivo `.env`** ni levantar servicios externos para ejecutar las verificaciones y pruebas (`npm run check`), ya que todo corre en memoria.
 
 ---
 
 ## 4. Cómo verificar tipos y correr los tests
 
-Tanto `api/package.json` como `web/package.json` definen los mismos tres scripts:
+Tanto `api/package.json` como `web/package.json` definen los mismos tres scripts, todos ejecutables en memoria sin `.env` ni base de datos externa:
 
 | Script | Comando subyacente | Propósito |
 | --- | --- | --- |
@@ -93,19 +88,22 @@ npm test
 npm run check
 ```
 
-> **Nota sobre cobertura:** ambos paquetes incluyen `@vitest/coverage-v8` (`^5.1.2`) en `devDependencies` y `.gitignore` ignora la carpeta `coverage/`, pero todavía no existe un script dedicado de cobertura en `package.json`. `<⚠️ COMPLETAR>`: definir un script estándar de cobertura si se desea integrarlo al flujo habitual.
+> **Nota sobre cobertura:** ambos paquetes incluyen `@vitest/coverage-v8` (`^5.1.2`) en `devDependencies` y `.gitignore` ignora la carpeta `coverage/`, aunque por el momento no existe un script dedicado de cobertura en `package.json`.
 
 ---
 
 ## 5. Estructura del proyecto
 
-A continuación se muestra la estructura actual de `api/` y `web/` (omitiendo carpetas generadas o excluidas en `.gitignore`: `node_modules/`, `coverage/`, `dist/`, `.env`, `.env.*` y `.DS_Store`):
+A continuación se muestra la estructura actual de `api/`, `web/` y la documentación principal del contrato (omitiendo carpetas generadas o excluidas en `.gitignore`: `node_modules/`, `coverage/`, `dist/`, `.env`, `.env.*` y `.DS_Store`):
 
 ```text
 feria-andina/
 ├── .gitignore
 ├── AGENTS.md
 ├── README.md
+├── docs/
+│   ├── api-pedidos.md
+│   └── openapi.yaml
 ├── api/
 │   ├── package.json
 │   ├── package-lock.json
@@ -157,5 +155,6 @@ feria-andina/
 
 ### Resumen de organización
 
-- **`api/src/`:** contiene la configuración principal en `aplicacion.ts`, utilidades transversales (`errores/` y `middlewares/`), una organización por capas para **pedidos** (`controladores/`, `rutas/`, `servicios/`, `repositorios/`, `tipos/` y `validaciones/`) y una carpeta por módulo para **productos** (`productos/`). Los tests de rutas conviven en la misma carpeta que los módulos que prueban.
+- **`api/src/`:** contiene la configuración de Express en `aplicacion.ts`, utilidades transversales (`errores/` y `middlewares/`), una organización por capas para **pedidos** (`controladores/`, `rutas/`, `servicios/`, `repositorios/`, `tipos/` y `validaciones/`) y una carpeta por módulo para **productos** (`productos/`). Los tests de rutas conviven en la misma carpeta que los módulos que prueban.
 - **`web/src/`:** contiene la configuración común de estado, hooks y tipos (`store.ts`, `hooks.ts`, `types.ts`, `css-modules.d.ts`) y carpetas por funcionalidad (`carrito/` y `catalogo/`), con sus respectivos archivos de estilos CSS Modules y tests junto al código que prueban.
+- **`docs/`:** contiene el contrato de la API en [docs/api-pedidos.md](docs/api-pedidos.md) y la especificación OpenAPI 3.1.0 en [docs/openapi.yaml](docs/openapi.yaml).

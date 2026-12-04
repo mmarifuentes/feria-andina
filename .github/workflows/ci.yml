@@ -1,0 +1,57 @@
+# Pipeline de Integración Continua (CI) para Feria Andina.
+# Ejecuta la verificación de tipos (TypeScript) y la suite de tests (Vitest)
+# en los paquetes api/ y web/ en cada push o pull request hacia main.
+name: CI · Feria Andina
+
+# Disparadores: solo en eventos de push y pull_request dirigidos a la rama main.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+# Principio de mínimo privilegio: solo lectura del código fuente, sin secretos.
+permissions:
+  contents: read
+
+jobs:
+  verificacion:
+    name: Verificar tipos y tests (api y web)
+    runs-on: ubuntu-latest
+
+    steps:
+      # Descarga el código fuente del repositorio en el runner.
+      - name: Obtener código del repositorio
+        uses: actions/checkout@v4
+
+      # Instala Node.js 24 y habilita la caché de npm basada en los lockfiles del repo.
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+
+      # Instala las dependencias exactas declaradas en api/package-lock.json.
+      - name: Instalar dependencias de api
+        working-directory: ./api
+        run: npm ci
+
+      # Ejecuta tsc --noEmit y vitest run en memoria para el backend.
+      - name: Verificar tipos y tests en api
+        working-directory: ./api
+        run: npm run check
+
+      # Instala las dependencias exactas declaradas en web/package-lock.json.
+      - name: Instalar dependencias de web
+        working-directory: ./web
+        run: npm ci
+
+      # Ejecuta tsc --noEmit y vitest run en memoria para el frontend.
+      - name: Verificar tipos y tests en web
+        working-directory: ./web
+        run: npm run check
