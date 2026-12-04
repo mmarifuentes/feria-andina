@@ -58,6 +58,7 @@ describe("POST /api/pedidos", () => {
 
     const respuesta = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
       .send({
         cooperativaId: "coop-001",
         items: [
@@ -103,10 +104,13 @@ describe("POST /api/pedidos", () => {
     const repositorio = crearRepositorioDePrueba();
     const app = crearAplicacion(undefined, repositorio);
 
-    const respuesta = await request(app).post("/api/pedidos").send({
-      cooperativaId: "coop-001",
-      items: [],
-    });
+    const respuesta = await request(app)
+      .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
+      .send({
+        cooperativaId: "coop-001",
+        items: [],
+      });
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body).toEqual({
@@ -122,6 +126,7 @@ describe("POST /api/pedidos", () => {
 
       const respuesta = await request(app)
         .post("/api/pedidos")
+        .set("x-cooperativa-id", "coop-001")
         .send({
           cooperativaId: "coop-001",
           items: [{ productoId: "prod-001", cantidad: cantidadInvalida }],
@@ -140,18 +145,21 @@ describe("POST /api/pedidos", () => {
 
     const sinCooperativa = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
       .send({
         cooperativaId: "   ",
         items: [{ productoId: "prod-001", cantidad: 1 }],
       });
     const sinProductoId = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
       .send({
         cooperativaId: "coop-001",
         items: [{ productoId: "", cantidad: 1 }],
       });
     const duplicados = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
       .send({
         cooperativaId: "coop-001",
         items: [
@@ -180,6 +188,7 @@ describe("POST /api/pedidos", () => {
 
     const respuesta = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
       .send({
         cooperativaId: "coop-001",
         items: [{ productoId: "prod-003", cantidad: 1 }],
@@ -197,6 +206,7 @@ describe("POST /api/pedidos", () => {
 
     const respuesta = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
       .set("Content-Type", "application/json")
       .send('{"cooperativaId": "coop-001",');
 
@@ -212,12 +222,14 @@ describe("POST /api/pedidos", () => {
 
     const sinCooperativa = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-inexistente")
       .send({
         cooperativaId: "coop-inexistente",
         items: [{ productoId: "prod-001", cantidad: 1 }],
       });
     const sinProducto = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
       .send({
         cooperativaId: "coop-001",
         items: [{ productoId: "prod-inexistente", cantidad: 1 }],
@@ -239,6 +251,7 @@ describe("POST /api/pedidos", () => {
 
     const respuesta = await request(app)
       .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-001")
       .send({
         cooperativaId: "coop-001",
         items: [
@@ -257,5 +270,48 @@ describe("POST /api/pedidos", () => {
 
     expect(productoUno?.stockDisponible).toBe(10);
     expect(productoDos?.stockDisponible).toBe(5);
+  });
+});
+
+describe("Seguridad · A01:2025 Broken Access Control", () => {
+  it("devuelve 401 con { error } si se envía POST /api/pedidos sin cabecera x-cooperativa-id", async () => {
+    const repositorio = crearRepositorioDePrueba();
+    const app = crearAplicacion(undefined, repositorio);
+
+    const respuesta = await request(app)
+      .post("/api/pedidos")
+      .send({
+        cooperativaId: "coop-001",
+        items: [{ productoId: "prod-001", cantidad: 2 }],
+      });
+
+    expect(respuesta.status).toBe(401);
+    expect(respuesta.body).toEqual({
+      error: "Autenticación requerida",
+    });
+
+    const productoUno = await repositorio.buscarProductoPorId("prod-001");
+    expect(productoUno?.stockDisponible).toBe(10);
+  });
+
+  it("devuelve 404 sin descontar stock si un usuario de coop-002 intenta crear un pedido para coop-001", async () => {
+    const repositorio = crearRepositorioDePrueba();
+    const app = crearAplicacion(undefined, repositorio);
+
+    const respuesta = await request(app)
+      .post("/api/pedidos")
+      .set("x-cooperativa-id", "coop-002")
+      .send({
+        cooperativaId: "coop-001",
+        items: [{ productoId: "prod-001", cantidad: 2 }],
+      });
+
+    expect(respuesta.status).toBe(404);
+    expect(respuesta.body).toEqual({
+      error: "Cooperativa no encontrada",
+    });
+
+    const productoUno = await repositorio.buscarProductoPorId("prod-001");
+    expect(productoUno?.stockDisponible).toBe(10);
   });
 });
