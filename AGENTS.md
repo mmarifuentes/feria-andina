@@ -1,8 +1,8 @@
 # Reglas del proyecto · Feria Andina
 
 ## Stack tecnológico
-- **Frontend (`web/`):** TypeScript y Vitest para tests unitarios.
-- **Backend (`api/`):** Node.js, Express y TypeScript.
+- **Frontend (`web/`):** React, TypeScript, Redux Toolkit, CSS Modules y Vitest + Testing Library para tests.
+- **Backend (`api/`):** Node.js, Express, TypeScript, PostgreSQL (`pg`) y Vitest + Supertest para tests.
 
 ## Comandos principales
 - Instalar dependencias (en `web/` o `api/`): `npm install`

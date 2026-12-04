@@ -1,0 +1,49 @@
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid #d9d4cc;
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+}
+
+.nombre {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #1f2933;
+}
+
+.categoria {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #52606d;
+}
+
+.detalles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.precio {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1b4332;
+}
+
+.stock {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #3e4c59;
+}
+
+.sinStock {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #9b1c1c;
+}
