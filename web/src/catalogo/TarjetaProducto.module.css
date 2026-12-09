@@ -3,22 +3,30 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 1rem;
-  border: 1px solid #d9d4cc;
-  border-radius: 0.5rem;
-  background-color: #ffffff;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+  background-color: var(--color-superficie);
+  box-shadow: var(--sombra-tarjeta);
+  min-width: 0;
 }
 
 .nombre {
   margin: 0;
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #1f2933;
+  font-size: 1.075rem;
+  font-weight: 700;
+  color: var(--color-texto);
+  overflow-wrap: anywhere;
 }
 
 .categoria {
   margin: 0;
-  font-size: 0.875rem;
-  color: #52606d;
+  align-self: flex-start;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background-color: var(--color-superficie-sutil);
+  color: var(--color-texto-secundario);
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .detalles {
@@ -30,20 +38,46 @@
 
 .precio {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #1b4332;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--color-primario);
+  font-variant-numeric: tabular-nums;
 }
 
 .stock {
   margin: 0;
-  font-size: 0.875rem;
-  color: #3e4c59;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-exito);
 }
 
 .sinStock {
-  margin: 0.25rem 0 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #9b1c1c;
+  margin: 0.35rem 0 0;
+  align-self: flex-start;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--color-peligro-borde);
+  border-radius: 999px;
+  background-color: var(--color-peligro-suave);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-peligro);
+}
+
+.botonAgregar {
+  margin-top: auto;
+  width: 100%;
+  min-height: var(--alto-tactil);
+  padding: 0.6rem 0.9rem;
+  border: none;
+  border-radius: var(--radio-sm);
+  background-color: var(--color-primario);
+  color: #ffffff;
+  font-size: 0.925rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.botonAgregar:hover {
+  background-color: var(--color-primario-hover);
 }

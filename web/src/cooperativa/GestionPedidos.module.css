@@ -1,0 +1,222 @@
+.contenedor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.barraFiltro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+  box-shadow: var(--sombra-tarjeta);
+}
+
+.etiquetaFiltro {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-texto);
+}
+
+.grupoFiltros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.botonFiltro {
+  min-height: var(--alto-tactil);
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: 999px;
+  background-color: var(--color-superficie);
+  color: var(--color-texto-secundario);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.botonFiltro:hover {
+  border-color: var(--color-primario-acento);
+  color: var(--color-primario);
+}
+
+.botonFiltroActivo {
+  border-color: var(--color-primario);
+  background-color: var(--color-primario);
+  color: #ffffff;
+}
+
+.botonFiltroActivo:hover {
+  color: #ffffff;
+}
+
+.listaPedidos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.tarjetaPedido {
+  padding: 1.05rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+  box-shadow: var(--sombra-tarjeta);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.cabeceraPedido {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.idPedido {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-texto);
+}
+
+.fechaPedido {
+  margin: 0.1rem 0 0;
+  font-size: 0.825rem;
+  color: var(--color-texto-secundario);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: capitalize;
+  letter-spacing: 0.01em;
+}
+
+.badgeRecibido {
+  background-color: var(--color-primario-suave);
+  border-color: var(--color-primario-borde);
+  color: var(--color-primario);
+}
+
+.badgePreparado {
+  background-color: var(--color-ambar-suave);
+  border-color: var(--color-ambar-borde);
+  color: var(--color-ambar);
+}
+
+.badgeEntregado {
+  background-color: var(--color-exito-suave);
+  border-color: var(--color-exito-borde);
+  color: var(--color-exito);
+}
+
+.listaItems {
+  list-style: none;
+  margin: 0;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--color-borde);
+  border-bottom: 1px solid var(--color-borde);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  color: var(--color-texto-secundario);
+  overflow-wrap: anywhere;
+}
+
+.piePedido {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.totalPedido {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--color-primario);
+  font-variant-numeric: tabular-nums;
+}
+
+.botonAccion {
+  width: 100%;
+  min-height: var(--alto-tactil);
+  padding: 0.6rem 1.05rem;
+  border: none;
+  border-radius: var(--radio-sm);
+  background-color: var(--color-primario);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.botonAccion:hover:not(:disabled) {
+  background-color: var(--color-primario-hover);
+}
+
+.botonAccion:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.estadoFinal {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-exito);
+}
+
+.alertaError {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-peligro-borde);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-peligro-suave);
+  color: var(--color-peligro);
+  font-weight: 600;
+}
+
+.alertaExito {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-exito-borde);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-exito-suave);
+  color: var(--color-exito);
+  font-weight: 600;
+}
+
+.mensajeSecundario {
+  margin: 0;
+  color: var(--color-texto-secundario);
+}
+
+@media (min-width: 640px) {
+  .piePedido {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .botonAccion {
+    width: auto;
+  }
+}

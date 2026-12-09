@@ -1,45 +1,138 @@
 openapi: 3.1.0
 info:
   title: Feria Andina API
-  version: 1.0.0
+  version: 2.0.0
   description: |
-    API REST de Feria Andina para gestionar el catálogo de productos y los pedidos de cooperativas productoras. Las rutas se montan bajo el prefijo `/api` en `api/src/aplicacion.ts` con el middleware JSON (`express.json()`) y el manejador centralizado de errores (`manejadorErrores`), que devuelve siempre el formato unificado `{ "error": string }`.
+    API REST de Feria Andina para los requerimientos funcionales RF1 a RF5 del MVP:
+    - **RF1:** Login simple y control de acceso por rol (`cooperativa` y `comprador`).
+    - **RF2:** ABM de productos con stock filtrado por cooperativa (`GET`, `POST`, `PUT`, `DELETE /api/productos`).
+    - **RF3:** Armado y confirmación de pedidos con validación atómica de stock (`POST /api/pedidos`, `409` ante stock insuficiente).
+    - **RF4:** Listado y cambio de estado de pedidos propios de la cooperativa con flujo estricto `recibido -> preparado -> entregado` (`GET /api/pedidos`, `PATCH /api/pedidos/{id}/estado`, `404` si el pedido pertenece a otra cooperativa).
+    - **RF5:** Panel de ventas agrupadas por producto y por mes `YYYY-MM` filtrado por cooperativa (`GET /api/ventas`).
 
-    **Estado de implementación actual en código:**
-    - `GET /api/productos`: implementado en `api/src/productos/productos.rutas.ts`.
-    - `POST /api/pedidos`: implementado en `api/src/rutas/pedidos.rutas.ts`.
-    - `GET /api/pedidos/{id}` y `PATCH /api/pedidos/{id}/estado`: especificados en el contrato `docs/api-pedidos.md` y pendientes de registrar en `api/src/rutas/pedidos.rutas.ts`.
+    Las rutas se montan bajo el prefijo `/api` en `api/src/aplicacion.ts` con `express.json()` y el middleware `manejadorErrores`, devolviendo siempre el formato unificado `{ "error": string }` ante errores `4xx` y `5xx`.
+
+    **Convenciones transversales del contrato:**
+    - `cooperativaId` es un entero positivo consistente (`1`, `2`, ...) en todos los recursos.
+    - `EstadoPedido` queda unificado a `"recibido" | "preparado" | "entregado"`.
+    - La autenticación y autorización en rutas protegidas se transmite mediante las cabeceras `x-usuario-rol` y `x-cooperativa-id`.
 
 servers:
+  - url: http://localhost:3001
+    description: Servidor local de desarrollo (`npm run dev` en `api/`, con CORS habilitado para `http://localhost:5173`)
   - url: /
     description: Aplicación Express montada en `api/src/aplicacion.ts` (rutas con prefijo `/api`)
 
 tags:
+  - name: Autenticación
+    description: Login simple y obtención del perfil autenticado con su rol (RF1).
   - name: Productos
-    description: Consulta paginada del catálogo de productos por cooperativa (`api/src/productos/productos.rutas.ts`).
+    description: Catálogo público paginado y ABM de productos con stock por cooperativa (RF2).
   - name: Pedidos
-    description: Creación, consulta y cambio de estado de pedidos de cooperativas (`api/src/rutas/pedidos.rutas.ts` y `docs/api-pedidos.md`).
+    description: Creación de pedidos por comprador con validación de stock (RF3) y gestión de estados por cooperativa (RF4).
+  - name: Ventas
+    description: Panel de ventas agrupadas por producto y por mes `YYYY-MM` para la cooperativa autenticada (RF5).
 
 paths:
+  /api/auth/login:
+    post:
+      tags:
+        - Autenticación
+      summary: Iniciar sesión simple con rol cooperativa o comprador (RF1)
+      description: >
+        Valida las credenciales de un usuario registrado en Feria Andina y devuelve su perfil
+        con el `rol` asignado (`cooperativa` o `comprador`) y su `cooperativaId` numérico
+        (`1`, `2`, ...) cuando corresponde, o `null` para compradores.
+      operationId: iniciarSesion
+      requestBody:
+        required: true
+        description: Credenciales de acceso del usuario.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginEntrada"
+            examples:
+              cooperativa:
+                summary: Login de cooperativa 1
+                value:
+                  email: coop1@feriaandina.ar
+                  clave: feria2026
+              comprador:
+                summary: Login de comprador
+                value:
+                  email: comprador@feriaandina.ar
+                  clave: feria2026
+      responses:
+        "200":
+          description: Inicio de sesión exitoso.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginRespuesta"
+              examples:
+                cooperativa:
+                  summary: Usuario con rol cooperativa (cooperativaId 1)
+                  value:
+                    usuario:
+                      id: usr-001
+                      nombre: Manos de la Quebrada
+                      email: coop1@feriaandina.ar
+                      rol: cooperativa
+                      cooperativaId: 1
+                comprador:
+                  summary: Usuario con rol comprador
+                  value:
+                    usuario:
+                      id: usr-003
+                      nombre: Ana Compradora
+                      email: comprador@feriaandina.ar
+                      rol: comprador
+                      cooperativaId: null
+        "400":
+          description: Cuerpo JSON mal formado o campos obligatorios (`email`, `clave`) faltantes o vacíos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              examples:
+                camposFaltantes:
+                  summary: Falta email o clave
+                  value:
+                    error: El email y la clave son obligatorios
+                cuerpoInvalido:
+                  summary: JSON mal formado
+                  value:
+                    error: Cuerpo de la petición inválido
+        "401":
+          description: Credenciales inválidas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              example:
+                error: Credenciales inválidas
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
   /api/productos:
     get:
       tags:
         - Productos
-      summary: Listar productos de una cooperativa
+      summary: Listar productos activos de una cooperativa (RF2)
       description: >
-        Devuelve una página de hasta 20 productos pertenecientes a la cooperativa indicada,
-        ordenados alfabéticamente por `nombre` ascendente (`ORDER BY nombre ASC LIMIT 20 OFFSET (pagina - 1) * 20`).
-        Implementado en `api/src/productos/productos.rutas.ts`.
+        Devuelve una página de hasta 20 productos activos (`activo = TRUE`) pertenecientes
+        a la cooperativa indicada (`cooperativaId` numérico, por ejemplo `1` o `2`),
+        ordenados alfabéticamente por `nombre` ascendente.
       operationId: listarProductosPorCooperativa
       parameters:
         - name: cooperativaId
           in: query
           required: true
-          description: Identificador numérico entero positivo (`>= 1`) de la cooperativa.
+          description: Identificador numérico entero positivo (`>= 1`) de la cooperativa (por ejemplo `1` o `2`).
           schema:
             type: integer
             minimum: 1
-          example: 3
+          example: 1
         - name: pagina
           in: query
           required: false
@@ -51,7 +144,7 @@ paths:
           example: 1
       responses:
         "200":
-          description: Lista paginada de productos de la cooperativa ordenados por nombre.
+          description: Lista paginada de productos activos de la cooperativa ordenados por nombre.
           content:
             application/json:
               schema:
@@ -60,14 +153,16 @@ paths:
                   $ref: "#/components/schemas/ProductoListado"
               examples:
                 listadoConResultados:
-                  summary: Página con productos
+                  summary: Página con productos de la cooperativa 1
                   value:
                     - id: 10
+                      cooperativaId: 1
                       nombre: Miel de montaña
                       precio: 4500
                       stock: 15
                       categoria: Almacén
                     - id: 11
+                      cooperativaId: 1
                       nombre: Quinoa orgánica
                       precio: 3200
                       stock: 28
@@ -97,61 +192,321 @@ paths:
         "500":
           $ref: "#/components/responses/ErrorInterno"
 
-  /api/pedidos:
     post:
       tags:
-        - Pedidos
-      summary: Crear un pedido
+        - Productos
+      summary: Crear un producto con stock para la cooperativa autenticada (RF2)
       description: >
-        Crea un nuevo pedido en estado inicial `"pendiente"` para la cooperativa autenticada,
-        congela el `precioUnitario` vigente de cada producto, calcula subtotales y total en servidor
-        y descuenta el stock disponible de forma atómica.
-
-        Exige la cabecera `x-cooperativa-id` (control de acceso A01:2025): si falta o está vacía
-        responde `401`, y si no coincide con `cooperativaId` del cuerpo responde `404` sin descontar stock.
-        Implementado en `api/src/rutas/pedidos.rutas.ts`.
-      operationId: crearPedido
+        Da de alta un nuevo producto asociado automáticamente a la cooperativa indicada en
+        `x-cooperativa-id`. Requiere rol `cooperativa`.
+      operationId: crearProducto
       security:
-        - CooperativaHeader: []
+        - UsuarioRolHeader: []
+          CooperativaHeader: []
       parameters:
+        - $ref: "#/components/parameters/HeaderUsuarioRol"
         - $ref: "#/components/parameters/HeaderCooperativaId"
       requestBody:
         required: true
-        description: Cooperativa destino y lista de ítems a pedir (mínimo 1 ítem, sin productos duplicados).
+        description: Datos del producto a crear.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearProductoEntrada"
+            example:
+              nombre: Dulce de cayote
+              precio: 3800
+              stock: 25
+              categoria: Dulces
+      responses:
+        "201":
+          description: Producto creado correctamente para la cooperativa autenticada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Producto"
+              example:
+                id: 12
+                cooperativaId: 1
+                nombre: Dulce de cayote
+                precio: 3800
+                stock: 25
+                categoria: Dulces
+        "400":
+          description: Payload inválido, campos faltantes, `precio <= 0` o `stock < 0` / no entero.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              examples:
+                nombreFaltante:
+                  summary: Nombre vacío o ausente
+                  value:
+                    error: El nombre del producto es obligatorio
+                precioInvalido:
+                  summary: Precio menor o igual a 0
+                  value:
+                    error: El precio debe ser un número mayor a 0
+                stockNegativo:
+                  summary: Stock negativo o no entero
+                  value:
+                    error: El stock debe ser un entero mayor o igual a 0
+                categoriaFaltante:
+                  summary: Categoría vacía o ausente
+                  value:
+                    error: La categoría del producto es obligatoria
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/RolNoPermitido"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+  /api/productos/{id}:
+    put:
+      tags:
+        - Productos
+      summary: Modificar un producto propio de la cooperativa (RF2)
+      description: >
+        Actualiza `nombre`, `precio`, `stock` y `categoria` de un producto activo perteneciente
+        a la cooperativa autenticada (`x-cooperativa-id`). Si el producto no existe, fue dado de baja
+        o pertenece a otra cooperativa (por ejemplo, cooperativa `2` intentando modificar un producto
+        de cooperativa `1`), responde `404`.
+      operationId: actualizarProducto
+      security:
+        - UsuarioRolHeader: []
+          CooperativaHeader: []
+      parameters:
+        - $ref: "#/components/parameters/HeaderUsuarioRol"
+        - $ref: "#/components/parameters/HeaderCooperativaId"
+        - $ref: "#/components/parameters/ParametroProductoId"
+      requestBody:
+        required: true
+        description: Nuevos datos completos del producto.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActualizarProductoEntrada"
+            example:
+              nombre: Miel de montaña orgánica
+              precio: 4800
+              stock: 20
+              categoria: Almacén
+      responses:
+        "200":
+          description: Producto actualizado correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Producto"
+              example:
+                id: 10
+                cooperativaId: 1
+                nombre: Miel de montaña orgánica
+                precio: 4800
+                stock: 20
+                categoria: Almacén
+        "400":
+          description: Identificador `id` inválido o cuerpo con valores inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              examples:
+                idInvalido:
+                  summary: ID no es entero positivo
+                  value:
+                    error: El identificador del producto debe ser un entero positivo
+                stockInvalido:
+                  summary: Stock negativo
+                  value:
+                    error: El stock debe ser un entero mayor o igual a 0
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/RolNoPermitido"
+        "404":
+          description: Producto inexistente, dado de baja o perteneciente a otra cooperativa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              example:
+                error: Producto no encontrado
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+    delete:
+      tags:
+        - Productos
+      summary: Dar de baja un producto propio de la cooperativa (RF2)
+      description: >
+        Realiza la baja lógica (`activo = FALSE`) de un producto perteneciente a la cooperativa
+        autenticada (`x-cooperativa-id`), removiéndolo de `GET /api/productos` sin alterar el
+        historial de ventas de RF5. Si el producto no existe o pertenece a otra cooperativa, responde `404`.
+      operationId: eliminarProducto
+      security:
+        - UsuarioRolHeader: []
+          CooperativaHeader: []
+      parameters:
+        - $ref: "#/components/parameters/HeaderUsuarioRol"
+        - $ref: "#/components/parameters/HeaderCooperativaId"
+        - $ref: "#/components/parameters/ParametroProductoId"
+      responses:
+        "200":
+          description: Producto dado de baja correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductoEliminadoRespuesta"
+              example:
+                mensaje: Producto eliminado correctamente
+                id: 10
+        "400":
+          description: Identificador `id` inválido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              example:
+                error: El identificador del producto debe ser un entero positivo
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/RolNoPermitido"
+        "404":
+          description: Producto inexistente, ya dado de baja o perteneciente a otra cooperativa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              example:
+                error: Producto no encontrado
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+  /api/pedidos:
+    get:
+      tags:
+        - Pedidos
+      summary: Listar los pedidos de la cooperativa autenticada (RF4)
+      description: >
+        Devuelve los pedidos pertenecientes exclusivamente a la cooperativa indicada en
+        `x-cooperativa-id`, ordenados por fecha de creación descendente (`creadoEn DESC`).
+        Permite filtrar opcionalmente por `estado` (`recibido`, `preparado` o `entregado`).
+      operationId: listarPedidosPorCooperativa
+      security:
+        - UsuarioRolHeader: []
+          CooperativaHeader: []
+      parameters:
+        - $ref: "#/components/parameters/HeaderUsuarioRol"
+        - $ref: "#/components/parameters/HeaderCooperativaId"
+        - name: estado
+          in: query
+          required: false
+          description: Filtro opcional por estado del pedido.
+          schema:
+            $ref: "#/components/schemas/EstadoPedido"
+          example: recibido
+      responses:
+        "200":
+          description: Lista de pedidos pertenecientes a la cooperativa autenticada.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Pedido"
+              examples:
+                pedidosCooperativa1:
+                  summary: Pedidos de la cooperativa 1
+                  value:
+                    - id: ped-001
+                      cooperativaId: 1
+                      estado: recibido
+                      items:
+                        - productoId: 10
+                          cantidad: 2
+                          precioUnitario: 4500
+                          subtotal: 9000
+                        - productoId: 11
+                          cantidad: 1
+                          precioUnitario: 3200
+                          subtotal: 3200
+                      total: 12200
+                      creadoEn: "2026-12-01T15:00:00.000Z"
+                      actualizadoEn: "2026-12-01T15:00:00.000Z"
+                sinPedidos:
+                  summary: Cooperativa sin pedidos registrados
+                  value: []
+        "400":
+          description: Parámetro `estado` fuera de los valores permitidos (`recibido`, `preparado`, `entregado`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              example:
+                error: Estado de pedido inválido
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/RolNoPermitido"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+    post:
+      tags:
+        - Pedidos
+      summary: Crear y confirmar un pedido con validación de stock (RF3)
+      description: >
+        Crea un nuevo pedido en estado inicial `"recibido"` para la cooperativa indicada
+        en `cooperativaId` (numérico `1`, `2`, ...), congela el `precioUnitario` vigente de cada
+        producto, calcula subtotales y `total` en servidor y descuenta el stock disponible de forma atómica.
+
+        Si algún ítem solicita una cantidad superior al stock disponible, responde `409` sin crear el
+        pedido ni descontar stock de ningún producto. Requiere rol `comprador`.
+      operationId: crearPedido
+      security:
+        - UsuarioRolHeader: []
+      parameters:
+        - $ref: "#/components/parameters/HeaderUsuarioRol"
+      requestBody:
+        required: true
+        description: Cooperativa destino y lista de ítems a pedir (mínimo 1 ítem, sin `productoId` duplicados).
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/CrearPedidoEntrada"
             example:
-              cooperativaId: coop-001
+              cooperativaId: 1
               items:
-                - productoId: prod-001
+                - productoId: 10
                   cantidad: 2
-                - productoId: prod-002
+                - productoId: 11
                   cantidad: 1
       responses:
         "201":
-          description: Pedido creado en estado `"pendiente"` con stock descontado.
+          description: Pedido confirmado en estado `"recibido"` con stock descontado.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Pedido"
               example:
                 id: ped-001
-                cooperativaId: coop-001
-                estado: pendiente
+                cooperativaId: 1
+                estado: recibido
                 items:
-                  - productoId: prod-001
+                  - productoId: 10
                     cantidad: 2
-                    precioUnitario: 1500
-                    subtotal: 3000
-                  - productoId: prod-002
+                    precioUnitario: 4500
+                    subtotal: 9000
+                  - productoId: 11
                     cantidad: 1
-                    precioUnitario: 2200
-                    subtotal: 2200
-                total: 5200
-                creadoEn: "2026-11-30T17:00:00.000Z"
-                actualizadoEn: "2026-11-30T17:00:00.000Z"
+                    precioUnitario: 3200
+                    subtotal: 3200
+                total: 12200
+                creadoEn: "2026-12-01T15:00:00.000Z"
+                actualizadoEn: "2026-12-01T15:00:00.000Z"
         "400":
           description: Payload inválido, JSON mal formado, productos duplicados o producto perteneciente a otra cooperativa.
           content:
@@ -160,48 +515,56 @@ paths:
                 $ref: "#/components/schemas/ErrorRespuesta"
               examples:
                 cuerpoInvalido:
-                  summary: Cuerpo no es objeto JSON válido o está mal formado
+                  summary: Cuerpo JSON mal formado
                   value:
                     error: Cuerpo de la petición inválido
-                cooperativaObligatoria:
-                  summary: cooperativaId faltante o vacío
+                cooperativaInvalida:
+                  summary: cooperativaId ausente o no entero positivo
                   value:
-                    error: La cooperativa es obligatoria
+                    error: La cooperativa debe ser un entero positivo
                 itemsVacios:
-                  summary: Lista de ítems faltante o vacía
+                  summary: Lista de ítems vacía
                   value:
                     error: El pedido debe incluir al menos un ítem
                 productoIdInvalido:
-                  summary: Algún ítem sin productoId string no vacío
+                  summary: productoId no es entero positivo
                   value:
-                    error: Cada ítem debe incluir un productoId válido
+                    error: Cada ítem debe incluir un productoId entero positivo
                 cantidadInvalida:
-                  summary: Algún ítem con cantidad no entera o menor que 1
+                  summary: Cantidad menor que 1 o no entera
                   value:
                     error: La cantidad de cada ítem debe ser un entero mayor o igual a 1
                 productosDuplicados:
-                  summary: productoId repetido dentro del mismo pedido
+                  summary: productoId repetido en el mismo pedido
                   value:
                     error: No se permiten productos duplicados en el mismo pedido
                 productoOtraCooperativa:
-                  summary: Algún producto pertenece a otra cooperativa
+                  summary: Producto pertenece a cooperativa 2 en pedido de cooperativa 1
                   value:
                     error: Todos los productos deben pertenecer a la cooperativa del pedido
         "401":
           $ref: "#/components/responses/NoAutenticado"
+        "403":
+          description: El usuario autenticado no tiene rol `comprador`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorRespuesta"
+              example:
+                error: Solo un comprador puede crear pedidos
         "404":
-          description: Cooperativa inexistente, `cooperativaId` distinto a `x-cooperativa-id` o algún producto inexistente.
+          description: Cooperativa inexistente o alguno de los productos no existe o está dado de baja.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorRespuesta"
               examples:
                 cooperativaNoEncontrada:
-                  summary: Cooperativa inexistente o no coincide con x-cooperativa-id
+                  summary: Cooperativa no encontrada
                   value:
                     error: Cooperativa no encontrada
                 productoNoEncontrado:
-                  summary: Producto inexistente en el repositorio
+                  summary: Producto no encontrado
                   value:
                     error: Producto no encontrado
         "409":
@@ -215,85 +578,32 @@ paths:
         "500":
           $ref: "#/components/responses/ErrorInterno"
 
-  /api/pedidos/{id}:
-    get:
-      tags:
-        - Pedidos
-      summary: Consultar un pedido por ID
-      description: >
-        Devuelve el detalle completo de un pedido existente perteneciente a la cooperativa autenticada.
-
-        **Nota de implementación:** contrato definido en `docs/api-pedidos.md`, pendiente de registrar
-        en `api/src/rutas/pedidos.rutas.ts` (donde actualmente solo está montado `POST /pedidos`).
-      operationId: obtenerPedidoPorId
-      security:
-        - CooperativaHeader: []
-      parameters:
-        - $ref: "#/components/parameters/HeaderCooperativaId"
-        - $ref: "#/components/parameters/ParametroPedidoId"
-      responses:
-        "200":
-          description: Detalle del pedido solicitado.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Pedido"
-              example:
-                id: ped-001
-                cooperativaId: coop-001
-                estado: pendiente
-                items:
-                  - productoId: prod-001
-                    cantidad: 2
-                    precioUnitario: 1500
-                    subtotal: 3000
-                total: 3000
-                creadoEn: "2026-11-30T17:00:00.000Z"
-                actualizadoEn: "2026-11-30T17:00:00.000Z"
-        "400":
-          description: Parámetro `id` vacío o compuesto solo por espacios.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorRespuesta"
-              example:
-                error: El identificador del pedido es obligatorio
-        "401":
-          $ref: "#/components/responses/NoAutenticado"
-        "404":
-          description: Pedido no encontrado o no perteneciente a la cooperativa autenticada.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorRespuesta"
-              example:
-                error: Pedido no encontrado
-        "500":
-          $ref: "#/components/responses/ErrorInterno"
-
   /api/pedidos/{id}/estado:
     patch:
       tags:
         - Pedidos
-      summary: Cambiar el estado de un pedido
+      summary: Cambiar el estado de un pedido propio de la cooperativa (RF4)
       description: |
-        Actualiza el estado de un pedido existente validando `TRANSICIONES_ESTADO_PEDIDO`:
-        - `pendiente` -> `preparado` | `cancelado`
-        - `preparado` -> `entregado` | `cancelado`
-        - `entregado` y `cancelado` son estados finales sin transiciones válidas.
+        Actualiza el estado de un pedido perteneciente a la cooperativa autenticada (`x-cooperativa-id`)
+        validando estrictamente el flujo de RF4:
+        - `recibido` -> `preparado`
+        - `preparado` -> `entregado`
+        - `entregado` es estado final (no admite nuevas transiciones).
 
-        Al pasar a `"cancelado"` desde `"pendiente"` o `"preparado"`, se repone el stock reservado de cada ítem y se actualiza `actualizadoEn`.
-
-        **Nota de implementación:** contrato definido en `docs/api-pedidos.md`, pendiente de registrar en `api/src/rutas/pedidos.rutas.ts` (donde actualmente solo está montado `POST /pedidos`).
+        Cualquier transición fuera de secuencia devuelve `409`. Si el pedido no existe o pertenece
+        a otra cooperativa (por ejemplo, cooperativa `2` intentando modificar un pedido de cooperativa `1`),
+        devuelve `404` sin modificar el pedido ni exponer su existencia.
       operationId: cambiarEstadoPedido
       security:
-        - CooperativaHeader: []
+        - UsuarioRolHeader: []
+          CooperativaHeader: []
       parameters:
+        - $ref: "#/components/parameters/HeaderUsuarioRol"
         - $ref: "#/components/parameters/HeaderCooperativaId"
         - $ref: "#/components/parameters/ParametroPedidoId"
       requestBody:
         required: true
-        description: Nuevo estado objetivo dentro del ciclo de vida del pedido.
+        description: Nuevo estado objetivo dentro del flujo `recibido -> preparado -> entregado`.
         content:
           application/json:
             schema:
@@ -309,29 +619,29 @@ paths:
                 $ref: "#/components/schemas/Pedido"
               example:
                 id: ped-001
-                cooperativaId: coop-001
+                cooperativaId: 1
                 estado: preparado
                 items:
-                  - productoId: prod-001
+                  - productoId: 10
                     cantidad: 2
-                    precioUnitario: 1500
-                    subtotal: 3000
-                total: 3000
-                creadoEn: "2026-11-30T17:00:00.000Z"
-                actualizadoEn: "2026-11-30T17:15:00.000Z"
+                    precioUnitario: 4500
+                    subtotal: 9000
+                total: 9000
+                creadoEn: "2026-12-01T15:00:00.000Z"
+                actualizadoEn: "2026-12-01T16:10:00.000Z"
         "400":
-          description: Identificador `id` vacío, cuerpo JSON mal formado o campo `estado` faltante/inválido.
+          description: Identificador `id` vacío, cuerpo JSON mal formado o campo `estado` fuera de `EstadoPedido`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorRespuesta"
               examples:
                 idObligatorio:
-                  summary: Parámetro id vacío o solo espacios
+                  summary: Parámetro id vacío
                   value:
                     error: El identificador del pedido es obligatorio
                 estadoInvalido:
-                  summary: Campo estado faltante o fuera de EstadoPedido
+                  summary: Estado fuera de recibido, preparado o entregado
                   value:
                     error: Estado de pedido inválido
                 cuerpoInvalido:
@@ -340,8 +650,10 @@ paths:
                     error: Cuerpo de la petición inválido
         "401":
           $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/RolNoPermitido"
         "404":
-          description: Pedido no encontrado o no perteneciente a la cooperativa autenticada.
+          description: Pedido no encontrado o perteneciente a otra cooperativa.
           content:
             application/json:
               schema:
@@ -349,38 +661,143 @@ paths:
               example:
                 error: Pedido no encontrado
         "409":
-          description: Transición de estado no permitida según `TRANSICIONES_ESTADO_PEDIDO`.
+          description: Transición de estado no permitida fuera de `recibido -> preparado -> entregado`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorRespuesta"
-              example:
-                error: Transición de estado no permitida
+              examples:
+                saltoDeEstado:
+                  summary: Intento de pasar de recibido directamente a entregado
+                  value:
+                    error: Transición de estado no permitida
+                estadoFinal:
+                  summary: Intento de modificar un pedido ya entregado
+                  value:
+                    error: Transición de estado no permitida
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+  /api/ventas:
+    get:
+      tags:
+        - Ventas
+      summary: Consultar panel de ventas por producto y por mes (RF5)
+      description: >
+        Devuelve el resumen acumulado y las ventas agrupadas por producto y por mes (`YYYY-MM`)
+        calculadas exclusivamente sobre los pedidos pertenecientes a la cooperativa autenticada
+        (`x-cooperativa-id`). Si la cooperativa no tiene pedidos registrados, responde `200` con
+        arreglos vacíos y totales en `0`.
+      operationId: obtenerPanelVentas
+      security:
+        - UsuarioRolHeader: []
+          CooperativaHeader: []
+      parameters:
+        - $ref: "#/components/parameters/HeaderUsuarioRol"
+        - $ref: "#/components/parameters/HeaderCooperativaId"
+      responses:
+        "200":
+          description: Panel de ventas por producto y por mes de la cooperativa autenticada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanelVentasRespuesta"
+              examples:
+                conVentas:
+                  summary: Cooperativa 1 (Manos de la Quebrada) con ventas registradas
+                  value:
+                    cooperativaId: 1
+                    resumen:
+                      totalPedidos: 3
+                      totalUnidades: 9
+                      montoTotal: 35900
+                    porProducto:
+                      - productoId: 10
+                        nombre: Miel de montaña
+                        unidadesVendidas: 5
+                        montoTotal: 22500
+                      - productoId: 11
+                        nombre: Quinoa orgánica
+                        unidadesVendidas: 3
+                        montoTotal: 9600
+                      - productoId: 12
+                        nombre: Dulce de cayote
+                        unidadesVendidas: 1
+                        montoTotal: 3800
+                    porMes:
+                      - mes: "2026-11"
+                        cantidadPedidos: 1
+                        unidadesVendidas: 3
+                        montoTotal: 12200
+                      - mes: "2026-12"
+                        cantidadPedidos: 2
+                        unidadesVendidas: 6
+                        montoTotal: 23700
+                sinVentas:
+                  summary: Cooperativa 2 sin ventas registradas
+                  value:
+                    cooperativaId: 2
+                    resumen:
+                      totalPedidos: 0
+                      totalUnidades: 0
+                      montoTotal: 0
+                    porProducto: []
+                    porMes: []
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/RolNoPermitido"
         "500":
           $ref: "#/components/responses/ErrorInterno"
 
 components:
   securitySchemes:
+    UsuarioRolHeader:
+      type: apiKey
+      in: header
+      name: x-usuario-rol
+      description: >
+        Rol del usuario autenticado (`cooperativa` o `comprador`), obtenido en `POST /api/auth/login`.
+        Si falta o es inválido en una ruta protegida, la API responde `401`. Si el rol no está
+        autorizado para la operación, responde `403`.
     CooperativaHeader:
       type: apiKey
       in: header
       name: x-cooperativa-id
       description: >
-        Identificador de la cooperativa autenticada. Obligatorio en los endpoints de pedidos;
-        si falta o está vacío, la API responde `401 Autenticación requerida`.
+        Identificador numérico entero positivo (`1`, `2`, ...) de la cooperativa autenticada.
+        Obligatorio en todas las rutas de rol `cooperativa`; si falta o no es un entero positivo,
+        la API responde `401`.
 
   parameters:
+    HeaderUsuarioRol:
+      name: x-usuario-rol
+      in: header
+      required: true
+      description: Rol del usuario autenticado (`cooperativa` o `comprador`).
+      schema:
+        $ref: "#/components/schemas/RolUsuario"
+      example: cooperativa
+
     HeaderCooperativaId:
       name: x-cooperativa-id
       in: header
       required: true
-      description: >
-        Identificador de la cooperativa autenticada (string no vacío). En `POST /api/pedidos`,
-        debe coincidir con `cooperativaId` del cuerpo; de lo contrario responde `404`.
+      description: Identificador numérico entero positivo (`>= 1`) de la cooperativa autenticada (por ejemplo `1` o `2`).
       schema:
-        type: string
-        minLength: 1
-      example: coop-001
+        type: integer
+        minimum: 1
+      example: 1
+
+    ParametroProductoId:
+      name: id
+      in: path
+      required: true
+      description: Identificador numérico entero positivo (`>= 1`) del producto.
+      schema:
+        type: integer
+        minimum: 1
+      example: 10
 
     ParametroPedidoId:
       name: id
@@ -394,13 +811,22 @@ components:
 
   responses:
     NoAutenticado:
-      description: Cabecera `x-cooperativa-id` ausente o vacía.
+      description: Cabeceras de autenticación (`x-usuario-rol` y/o `x-cooperativa-id`) ausentes o inválidas.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorRespuesta"
           example:
             error: Autenticación requerida
+
+    RolNoPermitido:
+      description: El usuario autenticado no posee el rol requerido para ejecutar esta operación.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorRespuesta"
+          example:
+            error: Permisos insuficientes para este recurso
 
     ErrorInterno:
       description: Error inesperado del servidor sin exponer detalles internos ni de base de datos.
@@ -412,11 +838,75 @@ components:
             error: Error interno del servidor
 
   schemas:
-    ProductoListado:
+    RolUsuario:
+      type: string
+      description: Roles válidos en Feria Andina (RF1).
+      enum:
+        - cooperativa
+        - comprador
+
+    LoginEntrada:
       type: object
-      description: Representación de un producto devuelto por `GET /api/productos`.
+      description: Credenciales de inicio de sesión simple (RF1).
+      required:
+        - email
+        - clave
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          example: coop1@feriaandina.ar
+        clave:
+          type: string
+          minLength: 1
+          example: feria2026
+
+    UsuarioAutenticado:
+      type: object
+      description: Datos públicos del usuario autenticado devueltos por `POST /api/auth/login`.
       required:
         - id
+        - nombre
+        - email
+        - rol
+        - cooperativaId
+      properties:
+        id:
+          type: string
+          example: usr-001
+        nombre:
+          type: string
+          example: Manos de la Quebrada
+        email:
+          type: string
+          format: email
+          example: coop1@feriaandina.ar
+        rol:
+          $ref: "#/components/schemas/RolUsuario"
+        cooperativaId:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          description: Identificador numérico de la cooperativa (`1`, `2`, ...) si el rol es `cooperativa`, o `null` si es `comprador`.
+          example: 1
+
+    LoginRespuesta:
+      type: object
+      description: Respuesta de `POST /api/auth/login`.
+      required:
+        - usuario
+      properties:
+        usuario:
+          $ref: "#/components/schemas/UsuarioAutenticado"
+
+    Producto:
+      type: object
+      description: Producto ofrecido por una cooperativa en Feria Andina (RF2).
+      required:
+        - id
+        - cooperativaId
         - nombre
         - precio
         - stock
@@ -424,48 +914,127 @@ components:
       properties:
         id:
           type: integer
+          minimum: 1
           description: Identificador numérico del producto.
           example: 10
+        cooperativaId:
+          type: integer
+          minimum: 1
+          description: Identificador numérico de la cooperativa propietaria (`1`, `2`, ...).
+          example: 1
         nombre:
           type: string
+          minLength: 1
           description: Nombre del producto.
           example: Miel de montaña
         precio:
           type: number
-          minimum: 0
-          description: Precio unitario del producto en pesos.
+          exclusiveMinimum: 0
+          description: Precio unitario del producto en pesos (`> 0`).
           example: 4500
         stock:
           type: integer
           minimum: 0
-          description: Unidades disponibles en inventario.
+          description: Unidades disponibles en inventario (`>= 0`).
           example: 15
         categoria:
           type: string
+          minLength: 1
           description: Categoría del producto.
           example: Almacén
 
+    ProductoListado:
+      allOf:
+        - $ref: "#/components/schemas/Producto"
+      description: Representación de un producto activo devuelto por `GET /api/productos`.
+
+    CrearProductoEntrada:
+      type: object
+      description: Cuerpo de entrada para `POST /api/productos`.
+      required:
+        - nombre
+        - precio
+        - stock
+        - categoria
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          example: Dulce de cayote
+        precio:
+          type: number
+          exclusiveMinimum: 0
+          example: 3800
+        stock:
+          type: integer
+          minimum: 0
+          example: 25
+        categoria:
+          type: string
+          minLength: 1
+          example: Dulces
+
+    ActualizarProductoEntrada:
+      type: object
+      description: Cuerpo de entrada para `PUT /api/productos/{id}`.
+      required:
+        - nombre
+        - precio
+        - stock
+        - categoria
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          example: Miel de montaña orgánica
+        precio:
+          type: number
+          exclusiveMinimum: 0
+          example: 4800
+        stock:
+          type: integer
+          minimum: 0
+          example: 20
+        categoria:
+          type: string
+          minLength: 1
+          example: Almacén
+
+    ProductoEliminadoRespuesta:
+      type: object
+      description: Confirmación de baja lógica devuelta por `DELETE /api/productos/{id}`.
+      required:
+        - mensaje
+        - id
+      properties:
+        mensaje:
+          type: string
+          example: Producto eliminado correctamente
+        id:
+          type: integer
+          minimum: 1
+          example: 10
+
     EstadoPedido:
       type: string
-      description: Estados posibles en el ciclo de vida de un pedido.
+      description: Estados unificados del ciclo de vida de un pedido (RF3 y RF4).
       enum:
-        - pendiente
+        - recibido
         - preparado
         - entregado
-        - cancelado
 
     ItemPedidoEntrada:
       type: object
-      description: Ítem solicitado al crear un pedido.
+      description: Ítem solicitado al confirmar un pedido en `POST /api/pedidos`.
       required:
         - productoId
         - cantidad
       properties:
         productoId:
-          type: string
-          minLength: 1
-          description: Identificador del producto perteneciente a la cooperativa del pedido.
-          example: prod-001
+          type: integer
+          minimum: 1
+          description: Identificador numérico del producto perteneciente a la cooperativa del pedido.
+          example: 10
         cantidad:
           type: integer
           minimum: 1
@@ -480,10 +1049,10 @@ components:
         - items
       properties:
         cooperativaId:
-          type: string
-          minLength: 1
-          description: Identificador de la cooperativa del pedido (debe coincidir con la cabecera `x-cooperativa-id`).
-          example: coop-001
+          type: integer
+          minimum: 1
+          description: Identificador numérico de la cooperativa destino (`1`, `2`, ...).
+          example: 1
         items:
           type: array
           minItems: 1
@@ -510,8 +1079,9 @@ components:
         - subtotal
       properties:
         productoId:
-          type: string
-          example: prod-001
+          type: integer
+          minimum: 1
+          example: 10
         cantidad:
           type: integer
           minimum: 1
@@ -520,16 +1090,16 @@ components:
           type: number
           minimum: 0
           description: Precio unitario en pesos congelado al crear el pedido.
-          example: 1500
+          example: 4500
         subtotal:
           type: number
           minimum: 0
           description: Resultado de `cantidad * precioUnitario` redondeado a 2 decimales.
-          example: 3000
+          example: 9000
 
     Pedido:
       type: object
-      description: Pedido registrado para una cooperativa productora.
+      description: Pedido registrado para una cooperativa productora (RF3 y RF4).
       required:
         - id
         - cooperativaId
@@ -541,12 +1111,13 @@ components:
       properties:
         id:
           type: string
-          description: Identificador secuencial del pedido (por ejemplo `ped-001`).
+          description: Identificador único del pedido (por ejemplo `ped-001`).
           example: ped-001
         cooperativaId:
-          type: string
-          description: Identificador de la cooperativa propietaria del pedido.
-          example: coop-001
+          type: integer
+          minimum: 1
+          description: Identificador numérico de la cooperativa propietaria (`1`, `2`, ...).
+          example: 1
         estado:
           $ref: "#/components/schemas/EstadoPedido"
         items:
@@ -558,17 +1129,114 @@ components:
           type: number
           minimum: 0
           description: Suma de los subtotales de todos los ítems en pesos, redondeada a 2 decimales.
-          example: 5200
+          example: 12200
         creadoEn:
           type: string
           format: date-time
           description: Fecha y hora de creación en formato ISO 8601.
-          example: "2026-11-30T17:00:00.000Z"
+          example: "2026-12-01T15:00:00.000Z"
         actualizadoEn:
           type: string
           format: date-time
           description: Fecha y hora de la última actualización en formato ISO 8601.
-          example: "2026-11-30T17:00:00.000Z"
+          example: "2026-12-01T15:00:00.000Z"
+
+    ResumenVentas:
+      type: object
+      description: Totales generales acumulados de la cooperativa autenticada (RF5).
+      required:
+        - totalPedidos
+        - totalUnidades
+        - montoTotal
+      properties:
+        totalPedidos:
+          type: integer
+          minimum: 0
+          example: 3
+        totalUnidades:
+          type: integer
+          minimum: 0
+          example: 8
+        montoTotal:
+          type: number
+          minimum: 0
+          example: 32100
+
+    VentaPorProducto:
+      type: object
+      description: Ventas agregadas por producto para la cooperativa autenticada (RF5).
+      required:
+        - productoId
+        - nombre
+        - unidadesVendidas
+        - montoTotal
+      properties:
+        productoId:
+          type: integer
+          minimum: 1
+          example: 10
+        nombre:
+          type: string
+          example: Miel de montaña
+        unidadesVendidas:
+          type: integer
+          minimum: 0
+          example: 5
+        montoTotal:
+          type: number
+          minimum: 0
+          example: 22500
+
+    VentaPorMes:
+      type: object
+      description: Ventas agregadas por mes (`YYYY-MM`) para la cooperativa autenticada (RF5).
+      required:
+        - mes
+        - cantidadPedidos
+        - unidadesVendidas
+        - montoTotal
+      properties:
+        mes:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+          description: Mes en formato `YYYY-MM`.
+          example: "2026-12"
+        cantidadPedidos:
+          type: integer
+          minimum: 0
+          example: 2
+        unidadesVendidas:
+          type: integer
+          minimum: 0
+          example: 5
+        montoTotal:
+          type: number
+          minimum: 0
+          example: 19900
+
+    PanelVentasRespuesta:
+      type: object
+      description: Respuesta completa de `GET /api/ventas` (RF5).
+      required:
+        - cooperativaId
+        - resumen
+        - porProducto
+        - porMes
+      properties:
+        cooperativaId:
+          type: integer
+          minimum: 1
+          example: 1
+        resumen:
+          $ref: "#/components/schemas/ResumenVentas"
+        porProducto:
+          type: array
+          items:
+            $ref: "#/components/schemas/VentaPorProducto"
+        porMes:
+          type: array
+          items:
+            $ref: "#/components/schemas/VentaPorMes"
 
     ErrorRespuesta:
       type: object

@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { ErrorApi, listarProductosApi } from "../api/cliente.js";
 import type { Producto } from "../types.js";
 
 /**
@@ -15,29 +16,11 @@ export interface EstadoSliceCatalogo {
   error: string | null;
 }
 
-interface RespuestaErrorApi {
-  readonly error?: unknown;
-}
-
 const estadoInicial: EstadoSliceCatalogo = {
   productos: [],
   estado: "inicial",
   error: null,
 };
-
-/**
- * Extrae el mensaje de error en español si la API devolvió `{ error: string }`.
- */
-function extraerMensajeError(cuerpo: unknown): string {
-  if (typeof cuerpo === "object" && cuerpo !== null && "error" in cuerpo) {
-    const posibleError = (cuerpo as RespuestaErrorApi).error;
-    if (typeof posibleError === "string" && posibleError.trim().length > 0) {
-      return posibleError;
-    }
-  }
-
-  return "No se pudieron cargar los productos del catálogo";
-}
 
 /**
  * Valida que el objeto recibido tenga la estructura mínima esperada de un `Producto`.
@@ -58,8 +41,8 @@ function esProducto(valor: unknown): valor is Producto {
 }
 
 /**
- * Thunk asíncrono que consulta el listado de productos de una cooperativa
- * llamando a `GET /api/productos?cooperativaId=${cooperativaId}`.
+ * Thunk asíncrono que consulta el listado de productos activos de una cooperativa
+ * mediante `GET http://localhost:3001/api/productos?cooperativaId=...`.
  */
 export const cargarProductos = createAsyncThunk<
   Producto[],
@@ -67,31 +50,18 @@ export const cargarProductos = createAsyncThunk<
   { rejectValue: string }
 >("catalogo/cargarProductos", async (cooperativaId, { rejectWithValue }) => {
   try {
-    const respuesta = await fetch(
-      `/api/productos?cooperativaId=${cooperativaId}`,
-    );
-
-    if (!respuesta.ok) {
-      let cuerpoError: unknown = null;
-      try {
-        cuerpoError = await respuesta.json();
-      } catch {
-        cuerpoError = null;
-      }
-
-      return rejectWithValue(extraerMensajeError(cuerpoError));
-    }
-
-    const datos: unknown = await respuesta.json();
+    const datos = await listarProductosApi(cooperativaId);
     if (!Array.isArray(datos) || !datos.every(esProducto)) {
       return rejectWithValue(
         "La respuesta del servidor no tiene un formato de productos válido",
       );
     }
-
     return datos;
-  } catch {
-    return rejectWithValue("No se pudo conectar con el servidor");
+  } catch (error: unknown) {
+    if (error instanceof ErrorApi) {
+      return rejectWithValue(error.message);
+    }
+    return rejectWithValue("No se pudieron cargar los productos del catálogo");
   }
 });
 
