@@ -1,11 +1,14 @@
 import { ErrorAplicacion } from "../errores/errorAplicacion.js";
 import type { RepositorioPedidos } from "../repositorios/pedidos.repositorio.js";
-import type {
-  CrearPedidoEntrada,
-  ItemPedido,
-  ItemPedidoEntrada,
-  Pedido,
-  Producto,
+import {
+  TRANSICIONES_ESTADO_PEDIDO,
+  type CambiarEstadoPedidoEntrada,
+  type CrearPedidoEntrada,
+  type EstadoPedido,
+  type ItemPedido,
+  type ItemPedidoEntrada,
+  type Pedido,
+  type Producto,
 } from "../tipos/pedidos.tipos.js";
 
 /**
@@ -16,13 +19,13 @@ function redondearImporte(valor: number): number {
 }
 
 /**
- * Valida las reglas de negocio de un ítem contra el producto obtenido del repositorio:
- * existencia, pertenencia a la cooperativa del pedido y stock suficiente.
+ * Valida las reglas de negocio de un ítem contra el producto activo obtenido del repositorio:
+ * existencia, pertenencia a la cooperativa del pedido y stock disponible suficiente.
  */
 function validarProductoParaPedido(
   itemEntrada: ItemPedidoEntrada,
   producto: Producto | null,
-  cooperativaId: string,
+  cooperativaId: number,
 ): asserts producto is Producto {
   if (!producto) {
     throw new ErrorAplicacion(404, "Producto no encontrado");
@@ -35,7 +38,7 @@ function validarProductoParaPedido(
     );
   }
 
-  if (itemEntrada.cantidad > producto.stockDisponible) {
+  if (itemEntrada.cantidad > producto.stock) {
     throw new ErrorAplicacion(
       409,
       "Stock insuficiente para el producto solicitado",
@@ -53,8 +56,8 @@ function construirItemPedido(
   return {
     productoId: producto.id,
     cantidad: itemEntrada.cantidad,
-    precioUnitario: producto.precioUnitario,
-    subtotal: redondearImporte(itemEntrada.cantidad * producto.precioUnitario),
+    precioUnitario: producto.precio,
+    subtotal: redondearImporte(itemEntrada.cantidad * producto.precio),
   };
 }
 
@@ -70,12 +73,10 @@ function calcularTotalPedido(items: readonly ItemPedido[]): number {
 }
 
 /**
- * Crea un nuevo pedido validando existencia de cooperativa y productos,
- * pertenencia a la misma cooperativa y stock disponible antes de descontar inventario.
+ * Crea un nuevo pedido en estado inicial `"recibido"` validando existencia de cooperativa
+ * y productos activos, pertenencia a la misma cooperativa y stock disponible antes de
+ * descontar inventario de forma atómica (RF3).
  *
- * @param repositorio Repositorio de cooperativas, productos y pedidos.
- * @param entrada Datos validados del pedido a crear.
- * @returns El pedido persistido en estado `"pendiente"` con precios congelados.
  * @throws {ErrorAplicacion} `404` si no existe cooperativa/producto, `400` si un producto
  *         pertenece a otra cooperativa, o `409` si el stock disponible es insuficiente.
  */
@@ -93,7 +94,7 @@ export async function crearPedido(
   const itemsCalculados: ItemPedido[] = [];
 
   for (const itemEntrada of entrada.items) {
-    const producto = await repositorio.buscarProductoPorId(
+    const producto = await repositorio.buscarProductoActivoPorId(
       itemEntrada.productoId,
     );
     validarProductoParaPedido(itemEntrada, producto, entrada.cooperativaId);
@@ -105,4 +106,50 @@ export async function crearPedido(
     items: itemsCalculados,
     total: calcularTotalPedido(itemsCalculados),
   });
+}
+
+/**
+ * Lista los pedidos pertenecientes exclusivamente a la cooperativa autenticada (RF4).
+ */
+export async function listarPedidosDeCooperativa(
+  repositorio: RepositorioPedidos,
+  cooperativaId: number,
+  estado?: EstadoPedido,
+): Promise<readonly Pedido[]> {
+  return repositorio.listarPedidosPorCooperativa(cooperativaId, estado);
+}
+
+/**
+ * Cambia el estado de un pedido perteneciente a la cooperativa autenticada validando
+ * la transición estricta `recibido -> preparado -> entregado` (RF4).
+ *
+ * @throws {ErrorAplicacion} `404` si el pedido no existe o pertenece a otra cooperativa;
+ *         `409` si la transición de estado está fuera de secuencia.
+ */
+export async function cambiarEstadoPedido(
+  repositorio: RepositorioPedidos,
+  pedidoId: string,
+  cooperativaId: number,
+  entrada: CambiarEstadoPedidoEntrada,
+): Promise<Pedido> {
+  const pedido = await repositorio.buscarPedidoPorId(pedidoId);
+  if (!pedido || pedido.cooperativaId !== cooperativaId) {
+    throw new ErrorAplicacion(404, "Pedido no encontrado");
+  }
+
+  const estadosPermitidos = TRANSICIONES_ESTADO_PEDIDO[pedido.estado];
+  if (!estadosPermitidos.includes(entrada.estado)) {
+    throw new ErrorAplicacion(409, "Transición de estado no permitida");
+  }
+
+  const actualizado = await repositorio.actualizarEstadoPedido(
+    pedidoId,
+    cooperativaId,
+    entrada.estado,
+  );
+  if (!actualizado) {
+    throw new ErrorAplicacion(404, "Pedido no encontrado");
+  }
+
+  return actualizado;
 }
