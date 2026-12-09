@@ -1,73 +1,63 @@
-/**
- * Estados posibles en el ciclo de vida de un pedido.
- * Todo pedido nuevo se crea siempre en estado "pendiente".
- */
-export type EstadoPedido =
-  | "pendiente"
-  | "preparado"
-  | "entregado"
-  | "cancelado";
+import type {
+  Cooperativa,
+  Producto,
+  ProductoRegistro,
+} from "./dominio.tipos.js";
+
+export type { Cooperativa, Producto, ProductoRegistro };
 
 /**
- * Transiciones válidas de estado para mantener la consistencia del flujo.
- * "entregado" y "cancelado" son estados finales.
+ * Estados unificados en el ciclo de vida de un pedido (RF3 y RF4).
+ * Todo pedido nuevo se crea siempre en estado `"recibido"`.
+ */
+export type EstadoPedido = "recibido" | "preparado" | "entregado";
+
+/**
+ * Lista de estados válidos para validaciones en tiempo de ejecución.
+ */
+export const ESTADOS_PEDIDO_VALIDOS: readonly EstadoPedido[] = [
+  "recibido",
+  "preparado",
+  "entregado",
+];
+
+/**
+ * Transiciones válidas de estado para mantener la consistencia estricta del flujo RF4:
+ * `recibido -> preparado -> entregado` (`"entregado"` es estado final).
  */
 export const TRANSICIONES_ESTADO_PEDIDO: Readonly<
   Record<EstadoPedido, readonly EstadoPedido[]>
 > = {
-  pendiente: ["preparado", "cancelado"],
-  preparado: ["entregado", "cancelado"],
+  recibido: ["preparado"],
+  preparado: ["entregado"],
   entregado: [],
-  cancelado: [],
 };
 
 /**
- * Cooperativa productora registrada en Feria Andina.
- */
-export interface Cooperativa {
-  readonly id: string;
-  nombre: string;
-  readonly creadaEn: string;
-}
-
-/**
- * Producto ofrecido por una cooperativa específica.
- */
-export interface Producto {
-  readonly id: string;
-  readonly cooperativaId: string;
-  nombre: string;
-  /** Precio unitario expresado en pesos (>= 0). */
-  precioUnitario: number;
-  /** Cantidad disponible en inventario (entero >= 0). */
-  stockDisponible: number;
-}
-
-/**
  * Línea individual dentro de un pedido.
- * Congela el precio unitario del producto al momento de crear el pedido.
+ * Congela el precio unitario del producto al momento de confirmar el pedido.
  */
 export interface ItemPedido {
-  readonly productoId: string;
+  readonly productoId: number;
   /** Cantidad solicitada (entero >= 1). */
-  cantidad: number;
+  readonly cantidad: number;
   /** Precio unitario en pesos vigente al crear el pedido (>= 0). */
-  precioUnitario: number;
-  /** Resultado de cantidad * precioUnitario (en pesos). */
-  subtotal: number;
+  readonly precioUnitario: number;
+  /** Resultado de `cantidad * precioUnitario` redondeado a 2 decimales. */
+  readonly subtotal: number;
 }
 
 /**
- * Pedido realizado a una única cooperativa.
+ * Pedido realizado por un comprador a una única cooperativa (RF3 y RF4).
  */
 export interface Pedido {
   readonly id: string;
-  readonly cooperativaId: string;
+  readonly cooperativaId: number;
   estado: EstadoPedido;
-  /** Debe contener al menos un ítem y todos deben pertenecer a cooperativaId. */
-  items: readonly ItemPedido[];
+  /** Debe contener al menos un ítem y todos deben pertenecer a `cooperativaId`. */
+  readonly items: readonly ItemPedido[];
   /** Suma de los subtotales de todos los ítems, en pesos. */
-  total: number;
+  readonly total: number;
   readonly creadoEn: string;
   actualizadoEn: string;
 }
@@ -76,7 +66,7 @@ export interface Pedido {
  * Ítem validado de entrada para la creación de un pedido.
  */
 export interface ItemPedidoEntrada {
-  readonly productoId: string;
+  readonly productoId: number;
   readonly cantidad: number;
 }
 
@@ -84,6 +74,13 @@ export interface ItemPedidoEntrada {
  * Datos validados de entrada para `POST /api/pedidos`.
  */
 export interface CrearPedidoEntrada {
-  readonly cooperativaId: string;
+  readonly cooperativaId: number;
   readonly items: readonly ItemPedidoEntrada[];
+}
+
+/**
+ * Datos validados de entrada para `PATCH /api/pedidos/:id/estado`.
+ */
+export interface CambiarEstadoPedidoEntrada {
+  readonly estado: EstadoPedido;
 }

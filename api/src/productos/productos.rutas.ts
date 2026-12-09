@@ -1,9 +1,23 @@
 import { Router } from "express";
 import type { NextFunction, Request, Response } from "express";
 import {
+  parsearEnteroPositivoCadena,
+  requerirCooperativa,
+} from "../middlewares/autenticacion.js";
+import {
+  actualizarProducto,
+  crearProducto,
+  eliminarProducto,
+  listarProductosDesdeRepositorio,
   listarProductosPorCooperativa,
   type EjecutorConsulta,
+  type ProductoListado,
+  type RepositorioProductos,
 } from "./productos.servicio.js";
+import {
+  validarDatosProducto,
+  validarIdProductoParametro,
+} from "./productos.validaciones.js";
 
 /**
  * Parámetros validados para listar productos de una cooperativa.
@@ -28,34 +42,13 @@ export type ResultadoValidacionListado =
 
 /**
  * Parsea un valor proveniente de la query string como número entero positivo (`>= 1`).
- *
- * Rechaza valores ausentes, arreglos, cadenas vacías, decimales, signos negativos,
- * el cero y números fuera del rango entero seguro de JavaScript.
- *
- * @param valor Valor sin validar recibido en `req.query`.
- * @returns El número entero positivo si es válido, o `null` en caso contrario.
  */
 export function parsearEnteroPositivo(valor: unknown): number | null {
-  if (typeof valor !== "string" || !/^\d+$/.test(valor)) {
-    return null;
-  }
-
-  const numero = Number(valor);
-  if (!Number.isSafeInteger(numero) || numero < 1) {
-    return null;
-  }
-
-  return numero;
+  return parsearEnteroPositivoCadena(valor);
 }
 
 /**
  * Valida los parámetros de consulta `cooperativaId` y `pagina` para `GET /api/productos`.
- *
- * - `cooperativaId`: obligatorio, debe ser un entero positivo (`>= 1`).
- * - `pagina`: opcional, por defecto `1`; si se envía, debe ser un entero `>= 1`.
- *
- * @param consulta Objeto `req.query` de Express.
- * @returns Objeto discriminado indicando validez y los parámetros parseados o el mensaje de error en español.
  */
 export function validarParametrosListadoProductos(
   consulta: Request["query"],
@@ -96,23 +89,20 @@ export function validarParametrosListadoProductos(
   };
 }
 
+const MENSAJE_SOLO_COOPERATIVA_PRODUCTOS =
+  "Solo una cooperativa puede gestionar productos";
+
 /**
- * Crea y devuelve el router de Express para el recurso de productos.
- *
- * Registra el endpoint `GET /productos` (montado bajo `/api` como `GET /api/productos`):
- * - **Parámetros de consulta (query):**
- *   - `cooperativaId` (obligatorio): entero positivo que identifica a la cooperativa.
- *   - `pagina` (opcional, por defecto `1`): entero mayor o igual a 1 para paginar de a 20 resultados.
- * - **Respuestas:**
- *   - `200 OK`: arreglo JSON con los productos (`id`, `nombre`, `precio`, `stock`, `categoria`) ordenados por `nombre`.
- *   - `400 Bad Request`: `{ "error": string }` cuando `cooperativaId` o `pagina` son inválidos.
- *   - `500 Internal Server Error`: delega fallos inesperados (como errores de PostgreSQL) a `next(error)`
- *     para que el middleware de errores responda con un mensaje genérico sin exponer detalles técnicos.
- *
- * @param ejecutor Ejecutor de consultas SQL parametrizadas (por ejemplo, una instancia de `Pool` de `pg`).
- * @returns Router de Express configurado con las rutas de productos.
+ * Crea y devuelve el router de Express para el recurso de productos (RF2):
+ * - `GET /productos`: catálogo paginado de productos activos por `cooperativaId`.
+ * - `POST /productos`: alta de producto para la cooperativa autenticada (`201`).
+ * - `PUT /productos/:id`: modificación de producto propio (`200`, `404` si es de otra cooperativa).
+ * - `DELETE /productos/:id`: baja lógica de producto propio (`200`, `404` si es de otra cooperativa).
  */
-export function crearRutasProductos(ejecutor: EjecutorConsulta): Router {
+export function crearRutasProductos(
+  repositorio: RepositorioProductos,
+  ejecutor?: EjecutorConsulta<ProductoListado>,
+): Router {
   const router = Router();
 
   router.get(
@@ -126,12 +116,84 @@ export function crearRutasProductos(ejecutor: EjecutorConsulta): Router {
       }
 
       try {
-        const productos = await listarProductosPorCooperativa(
-          ejecutor,
-          validacion.datos.cooperativaId,
-          validacion.datos.pagina,
-        );
+        const productos =
+          ejecutor !== undefined
+            ? await listarProductosPorCooperativa(
+                ejecutor,
+                validacion.datos.cooperativaId,
+                validacion.datos.pagina,
+              )
+            : await listarProductosDesdeRepositorio(
+                repositorio,
+                validacion.datos.cooperativaId,
+                validacion.datos.pagina,
+              );
         res.status(200).json(productos);
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
+
+  router.post(
+    "/productos",
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const sesion = requerirCooperativa(
+          req,
+          MENSAJE_SOLO_COOPERATIVA_PRODUCTOS,
+        );
+        const entrada = validarDatosProducto(req.body);
+        const creado = await crearProducto(
+          repositorio,
+          sesion.cooperativaId,
+          entrada,
+        );
+        res.status(201).json(creado);
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
+
+  router.put(
+    "/productos/:id",
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const sesion = requerirCooperativa(
+          req,
+          MENSAJE_SOLO_COOPERATIVA_PRODUCTOS,
+        );
+        const id = validarIdProductoParametro(req.params.id);
+        const entrada = validarDatosProducto(req.body);
+        const actualizado = await actualizarProducto(
+          repositorio,
+          id,
+          sesion.cooperativaId,
+          entrada,
+        );
+        res.status(200).json(actualizado);
+      } catch (error: unknown) {
+        next(error);
+      }
+    },
+  );
+
+  router.delete(
+    "/productos/:id",
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const sesion = requerirCooperativa(
+          req,
+          MENSAJE_SOLO_COOPERATIVA_PRODUCTOS,
+        );
+        const id = validarIdProductoParametro(req.params.id);
+        const respuesta = await eliminarProducto(
+          repositorio,
+          id,
+          sesion.cooperativaId,
+        );
+        res.status(200).json(respuesta);
       } catch (error: unknown) {
         next(error);
       }
