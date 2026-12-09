@@ -1,0 +1,300 @@
+.contenedor {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.barraCooperativa {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+  box-shadow: var(--sombra-tarjeta);
+}
+
+.etiquetaSelector {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-texto);
+}
+
+.selector {
+  width: 100%;
+  min-height: var(--alto-tactil);
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+}
+
+.disposicion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.seccionCatalogo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.tituloSeccion {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--color-texto);
+  letter-spacing: -0.01em;
+}
+
+.grillaProductos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+}
+
+.panelCarrito {
+  padding: 1.1rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+  box-shadow: var(--sombra-tarjeta);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.notaMayorista {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-exito-borde);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-exito-suave);
+  color: var(--color-exito);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.listaCarrito {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.itemCarrito {
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--color-borde);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.cabeceraItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.nombreItem {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-texto);
+  overflow-wrap: anywhere;
+}
+
+.precioUnitario {
+  margin: 0.1rem 0 0;
+  font-size: 0.825rem;
+  color: var(--color-texto-secundario);
+}
+
+.badgeMayorista {
+  display: inline-block;
+  margin-top: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--color-exito-borde);
+  border-radius: 999px;
+  background-color: var(--color-exito-suave);
+  color: var(--color-exito);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.controlesItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.grupoCantidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.botonCantidad {
+  min-width: var(--alto-tactil);
+  min-height: var(--alto-tactil);
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-superficie-sutil);
+  color: var(--color-texto);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.botonCantidad:hover:not(:disabled) {
+  background-color: var(--color-primario-suave);
+  border-color: var(--color-primario-borde);
+}
+
+.botonCantidad:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.inputCantidad {
+  width: 3.75rem;
+  min-height: var(--alto-tactil);
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: var(--radio-sm);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.botonQuitar {
+  min-height: var(--alto-tactil);
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--color-peligro-borde);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-superficie);
+  color: var(--color-peligro);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.botonQuitar:hover:not(:disabled) {
+  background-color: var(--color-peligro-suave);
+}
+
+.resumenTotales {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-top: 0.25rem;
+}
+
+.filaTotal {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.925rem;
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.filaTotalFinal {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--color-primario);
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--color-borde);
+  font-variant-numeric: tabular-nums;
+}
+
+.botonConfirmar {
+  width: 100%;
+  min-height: var(--alto-tactil);
+  padding: 0.7rem 1rem;
+  border: none;
+  border-radius: var(--radio-sm);
+  background-color: var(--color-exito);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.botonConfirmar:hover:not(:disabled) {
+  background-color: var(--color-exito-hover);
+}
+
+.botonConfirmar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.alertaError {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-peligro-borde);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-peligro-suave);
+  color: var(--color-peligro);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.alertaExito {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-exito-borde);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-exito-suave);
+  color: var(--color-exito);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.mensajeSecundario {
+  margin: 0;
+  color: var(--color-texto-secundario);
+  font-size: 0.95rem;
+}
+
+@media (min-width: 600px) {
+  .barraCooperativa {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .selector {
+    max-width: 24rem;
+  }
+
+  .grillaProductos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .disposicion {
+    grid-template-columns: minmax(0, 1.55fr) minmax(20.5rem, 1fr);
+  }
+
+  .panelCarrito {
+    position: sticky;
+    top: 1rem;
+  }
+}

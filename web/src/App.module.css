@@ -1,0 +1,104 @@
+.aplicacion {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.cabecera {
+  background: linear-gradient(
+    135deg,
+    var(--color-primario) 0%,
+    var(--color-primario-acento) 100%
+  );
+  color: #ffffff;
+  padding: 0.875rem 1rem;
+  box-shadow: 0 3px 12px rgba(124, 45, 18, 0.22);
+}
+
+.cabeceraContenido {
+  max-width: 72rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.marcaBloque {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.marca {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.infoUsuario {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.textoUsuario {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #ffedd5;
+  overflow-wrap: anywhere;
+}
+
+.nombreUsuario {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.botonSalir {
+  min-height: var(--alto-tactil);
+  padding: 0.5rem 0.95rem;
+  border: 1px solid rgba(255, 237, 213, 0.65);
+  border-radius: var(--radio-sm);
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.botonSalir:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+.contenidoPrincipal {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .cabecera {
+    padding: 1rem 1.5rem;
+  }
+
+  .cabeceraContenido {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .contenidoPrincipal {
+    padding: 1.5rem;
+  }
+}
